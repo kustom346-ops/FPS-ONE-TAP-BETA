@@ -1,152 +1,956 @@
--- Загрузка библиотеки Rayfield (замени ссылку на актуальную, если нужно)
-local Rayfield = loadstring(game:HttpGet('https://raw.githubusercontent.com/shlexware/Rayfield/main/source'))()
+-- ============================================================
+-- SLAUGHTER 1.3.1 | PORTED TO RAYFIELD | WAVE OPTIMIZED
+-- ============================================================
 
--- Создание главного окна
-local Window = Rayfield:CreateWindow({
-    Name = "Executor Hub",
-    LoadingTitle = "Загрузка...",
-    LoadingSubtitle = "by User",
-    Theme = "Default",
-    ConfigurationSaving = {
-        Enabled = true,
-        FolderName = nil,
-        FileName = "ExecutorConfig"
-    },
-    Discord = {
-        Enabled = false,
-        Invite = "noinvitelink",
-        RememberJoins = true
-    },
-    KeySystem = false
-})
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 
--- ==================== ВКЛАДКА COMBAT ====================
-local CombatTab = Window:CreateTab("COMBAT", 4483362458)
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local Lighting = game:GetService("Lighting")
 
-local CombatSection = CombatTab:CreateSection("Основное")
+local Settings = {
+    AimBotEnabled = false,
+    AimSmoothness = 1,
+    AutoFireEnabled = false,
+    AimPart = "Head",
+    SilentEnabled = false,
+    SilentPart = "Hitbox_Head",
+    RapidFireConstantsEnabled = false,
+    RapidFireSpamEnabled = false,
+    BulletsPerShot = 10,
+    UltraAnimations = false,
+    FOV = 200,
+    VisibleCheckEnabled = true,
+    MaxTargetDistance = 1000,
+    ESPEnabled = false,
+    ESPColor = Color3.fromRGB(255, 0, 0),
+    ESPBoxes = false,
+    ESPTracers = false,
+    ESPNames = false,
+    ESPDistance = false,
+    ESPHealth = false,
+    ESPSkeleton = false,
+    ESPTracerOrigin = "Bottom",
+    ESPMaxDistance = 1000,
+    ESPTextSize = 14,
+    HitboxEnabled = false,
+    HitboxSize = 10.0,
+    HitboxTransparency = 0.7,
+    NightModeEnabled = false,
+    NightIntensity = -0.2,
+    NightSaturation = -0.3,
+    NightTint = Color3.fromRGB(100, 120, 180),
+    CurrentWeather = "None",
+    CurrentTime = "None",
+    FogEnd = 1000,
+    FogColor = Color3.fromRGB(192, 192, 192),
+}
 
-CombatTab:CreateToggle({
-    Name = "Aimbot",
-    CurrentValue = false,
-    Flag = "AimbotToggle",
-    Callback = function(Value)
-        if Value then
-            print("Aimbot включен (заготовка)")
-            -- Здесь логика аимбота
-        else
-            print("Aimbot выключен")
+local OriginalHitboxes = {}
+
+-- Визуальные эффекты
+local nightModeCC = Instance.new("ColorCorrectionEffect")
+nightModeCC.Name = "SlaughterNightMode"
+nightModeCC.Brightness = Settings.NightIntensity
+nightModeCC.Contrast = 0.1
+nightModeCC.Saturation = Settings.NightSaturation
+nightModeCC.TintColor = Settings.NightTint
+nightModeCC.Enabled = false
+nightModeCC.Parent = Lighting
+
+local weatherFolder = Instance.new("Folder", Workspace)
+weatherFolder.Name = "SlaughterWeather"
+
+local sky = Instance.new("Sky", Lighting)
+sky.Name = "SlaughterSky"
+
+local sunRays = Instance.new("SunRaysEffect", Lighting)
+sunRays.Name = "SlaughterSunRays"
+sunRays.Intensity = 0.1
+sunRays.Spread = 0.5
+
+local rainSound = Instance.new("Sound")
+rainSound.SoundId = "rbxassetid://9112966288"
+rainSound.Looped = true
+rainSound.Volume = 0.5
+rainSound.Parent = SoundService
+
+local OriginalLighting = {
+    ClockTime = Lighting.ClockTime,
+    Brightness = Lighting.Brightness,
+    FogEnd = Lighting.FogEnd,
+    FogStart = Lighting.FogStart,
+    FogColor = Lighting.FogColor,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient
+}
+
+-- [TIME CHANGER]
+local function setTimeOfDay(timeName)
+    Settings.CurrentTime = timeName
+    if timeName == "None" then
+        Lighting.ClockTime = OriginalLighting.ClockTime
+        sunRays.Enabled = false
+        sky.SkyboxBk = ""; sky.SkyboxDn = ""; sky.SkyboxFt = ""; sky.SkyboxLf = ""; sky.SkyboxRt = ""; sky.SkyboxUp = ""
+        sky.SunAngularSize = 21; sky.MoonAngularSize = 11
+        Lighting.GlobalShadows = true; Lighting.ShadowSoftness = 0.3
+        Lighting.EnvironmentDiffuseScale = 0; Lighting.EnvironmentSpecularScale = 0
+        return
+    end
+    sunRays.Enabled = true
+    Lighting.GlobalShadows = true
+    if timeName == "Morning" then
+        Lighting.ClockTime = 6; sunRays.Intensity = 0.1; sunRays.Spread = 0.5; Lighting.Brightness = 1.5
+        Lighting.EnvironmentDiffuseScale = 0.1; Lighting.EnvironmentSpecularScale = 0.1
+    elseif timeName == "Day" then
+        Lighting.ClockTime = 14; sunRays.Intensity = 0.05; sunRays.Spread = 0.8; Lighting.Brightness = 3
+        Lighting.EnvironmentDiffuseScale = 0.2; Lighting.EnvironmentSpecularScale = 0.2
+    elseif timeName == "Evening" then
+        Lighting.ClockTime = 18; sunRays.Intensity = 0.2; sunRays.Spread = 1.0; Lighting.Brightness = 1.0
+        Lighting.EnvironmentDiffuseScale = 0.1; Lighting.EnvironmentSpecularScale = 0.1
+    elseif timeName == "Night" then
+        Lighting.ClockTime = 0; sunRays.Enabled = false; Lighting.Brightness = 0.2
+        Lighting.EnvironmentDiffuseScale = 0; Lighting.EnvironmentSpecularScale = 0
+    end
+    sky.SkyboxBk = "rbxassetid://1018282809"; sky.SkyboxDn = "rbxassetid://1018282809"
+    sky.SkyboxFt = "rbxassetid://1018282809"; sky.SkyboxLf = "rbxassetid://1018282809"
+    sky.SkyboxRt = "rbxassetid://1018282809"; sky.SkyboxUp = "rbxassetid://1018282809"
+end
+
+-- [WEATHER CHANGER]
+local function clearWeather()
+    for _, v in ipairs(weatherFolder:GetChildren()) do v:Destroy() end
+    rainSound:Stop()
+end
+
+local function setWeather(weatherName)
+    Settings.CurrentWeather = weatherName
+    clearWeather()
+    if weatherName == "None" then return end
+    local emitterPart = Instance.new("Part")
+    emitterPart.Size = Vector3.new(10, 10, 10); emitterPart.Transparency = 1
+    emitterPart.Anchored = true; emitterPart.CanCollide = false; emitterPart.Parent = weatherFolder
+
+    if weatherName == "Rain" then
+        Lighting.FogEnd = 500; Lighting.FogColor = Color3.fromRGB(150, 150, 150); rainSound:Play()
+        local rainEmitter = Instance.new("ParticleEmitter")
+        rainEmitter.Texture = "rbxassetid://241876428"; rainEmitter.Rate = 3000
+        rainEmitter.Lifetime = NumberRange.new(0.5, 1); rainEmitter.Speed = NumberRange.new(100, 150)
+        rainEmitter.Acceleration = Vector3.new(0, -100, 0); rainEmitter.Color = ColorSequence.new(Color3.fromRGB(200, 200, 255))
+        rainEmitter.Parent = emitterPart
+    elseif weatherName == "Snow" then
+        Lighting.FogEnd = 800; Lighting.FogColor = Color3.fromRGB(200, 200, 200)
+        local snowEmitter = Instance.new("ParticleEmitter")
+        snowEmitter.Texture = "rbxassetid://241876428"; snowEmitter.Rate = 2000
+        snowEmitter.Lifetime = NumberRange.new(3, 5); snowEmitter.Speed = NumberRange.new(5, 10)
+        snowEmitter.Acceleration = Vector3.new(0, -5, 0); snowEmitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+        snowEmitter.Parent = emitterPart
+    end
+    task.spawn(function()
+        while Settings.CurrentWeather == weatherName do
+            if emitterPart and emitterPart.Parent then emitterPart.Position = Camera.CFrame.Position + Vector3.new(0, 30, 0) end
+            task.wait(0.05)
         end
-    end,
-})
+    end)
+end
 
-CombatTab:CreateSlider({
-    Name = "FOV",
-    Range = {0, 360},
-    Increment = 1,
-    Suffix = "°",
-    CurrentValue = 90,
-    Flag = "FOVSlider",
-    Callback = function(Value)
-        print("FOV изменен на:", Value)
-    end,
-})
+-- [FOG CHANGER]
+local function setFog()
+    if Settings.NightModeEnabled then return end
+    Lighting.FogEnd = Settings.FogEnd; Lighting.FogColor = Settings.FogColor
+end
 
-CombatTab:CreateButton({
-    Name = "Silent Aim",
-    Callback = function()
-        print("Silent Aim активирован (заготовка)")
-    end,
-})
+local function updateNightMode(state)
+    if state then
+        nightModeCC.Enabled = true; Lighting.Ambient = Color3.fromRGB(15, 15, 25)
+        Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 50); Lighting.Brightness = 0.5
+    else
+        nightModeCC.Enabled = false; Lighting.Ambient = OriginalLighting.Ambient
+        Lighting.OutdoorAmbient = OriginalLighting.OutdoorAmbient; Lighting.Brightness = OriginalLighting.Brightness
+    end
+end
 
--- ==================== ВКЛАДКА ESP ====================
-local ESPTab = Window:CreateTab("ESP", 4483362458)
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 1.5; fovCircle.NumSides = 60; fovCircle.Filled = false
+fovCircle.Color = Color3.fromRGB(255, 0, 0); fovCircle.Transparency = 1; fovCircle.Visible = false
 
-local ESPSection = ESPTab:CreateSection("Визуал")
+RunService.RenderStepped:Connect(function()
+    if Settings.AimBotEnabled or Settings.SilentEnabled or Settings.RapidFireSpamEnabled or Settings.RapidFireConstantsEnabled then
+        fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+        fovCircle.Radius = Settings.FOV; fovCircle.Visible = true
+    else
+        fovCircle.Visible = false
+    end
+end)
 
-ESPTab:CreateToggle({
-    Name = "ESP Игроки",
-    CurrentValue = false,
-    Flag = "ESPPlayers",
-    Callback = function(Value)
-        if Value then
-            print("ESP игроков включен (заготовка)")
-            -- Здесь логика отрисовки
-        else
-            print("ESP игроков выключен")
+local function getPlayerCharacterSet()
+    local set = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Character then set[player.Character] = true end
+    end
+    if LocalPlayer.Character then set[LocalPlayer.Character] = true end
+    return set
+end
+
+-- ==================== ESP ====================
+local ESPObjects = {}
+
+local function newDrawing(class, props)
+    local d = Drawing.new(class)
+    for k, v in pairs(props) do d[k] = v end
+    d.Visible = false
+    return d
+end
+
+local function createESPEntry(model)
+    if not model or not model:IsA("Model") or not model:FindFirstChild("Humanoid") then return nil end
+    if ESPObjects[model] then return ESPObjects[model] end
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "SlaughterESP"; highlight.Adornee = model
+    highlight.FillColor = Settings.ESPColor; highlight.FillTransparency = 0.5
+    highlight.OutlineColor = Settings.ESPColor; highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop; highlight.Parent = model
+
+    local entry = {
+        highlight = highlight,
+        box = newDrawing("Square", { Thickness = 1.5, Filled = false, Color = Settings.ESPColor, Transparency = 1 }),
+        boxOutline = newDrawing("Square", { Thickness = 3, Filled = false, Color = Color3.fromRGB(0,0,0), Transparency = 0.6 }),
+        tracer = newDrawing("Line", { Thickness = 1.5, Color = Settings.ESPColor, Transparency = 1 }),
+        tracerOutline = newDrawing("Line", { Thickness = 3, Color = Color3.fromRGB(0,0,0), Transparency = 0.6 }),
+        name = newDrawing("Text", { Size = Settings.ESPTextSize, Center = true, Outline = true, OutlineColor = Color3.fromRGB(0,0,0), Color = Color3.fromRGB(255,255,255), Font = 2 }),
+        distance = newDrawing("Text", { Size = Settings.ESPTextSize, Center = true, Outline = true, OutlineColor = Color3.fromRGB(0,0,0), Color = Color3.fromRGB(200,200,200), Font = 2 }),
+        healthBarBg = newDrawing("Square", { Thickness = 1, Filled = true, Color = Color3.fromRGB(0,0,0), Transparency = 0.5 }),
+        healthBar = newDrawing("Square", { Thickness = 1, Filled = true, Color = Color3.fromRGB(0,255,0), Transparency = 0.3 }),
+        skeletonLines = {},
+    }
+    ESPObjects[model] = entry
+    return entry
+end
+
+local function destroyESPEntry(model)
+    local entry = ESPObjects[model]
+    if not entry then return end
+    if entry.highlight and entry.highlight.Parent then entry.highlight:Destroy() end
+    for key, d in pairs(entry) do
+        if key ~= "highlight" and key ~= "skeletonLines" then
+            if d and d.Remove then pcall(function() d:Remove() end) end
         end
-    end,
-})
+    end
+    if entry.skeletonLines then
+        for _, line in ipairs(entry.skeletonLines) do
+            if line and line.Remove then pcall(function() line:Remove() end) end
+        end
+    end
+    ESPObjects[model] = nil
+end
 
-ESPTab:CreateToggle({
-    Name = "ESP Предметы",
-    CurrentValue = false,
-    Flag = "ESPItems",
-    Callback = function(Value)
-        print("ESP предметов:", Value)
-    end,
-})
+local function clearAllESP()
+    for model, _ in pairs(ESPObjects) do destroyESPEntry(model) end
+    ESPObjects = {}
+end
 
-ESPTab:CreateColorPicker({
-    Name = "Цвет ESP",
-    Color = Color3.fromRGB(255, 0, 0),
-    Flag = "ESPColor",
-    Callback = function(Value)
-        print("Цвет изменен")
-    end,
-})
+local SKELETON_PAIRS = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"},
+}
+local R6_MAP = {
+    Head = "Head", UpperTorso = "Torso", LowerTorso = "Torso",
+    LeftUpperArm = "Left Arm", LeftLowerArm = "Left Arm", LeftHand = "Left Arm",
+    RightUpperArm = "Right Arm", RightLowerArm = "Right Arm", RightHand = "Right Arm",
+    LeftUpperLeg = "Left Leg", LeftLowerLeg = "Left Leg", LeftFoot = "Left Leg",
+    RightUpperLeg = "Right Leg", RightLowerLeg = "Right Leg", RightFoot = "Right Leg",
+}
 
--- ==================== ВКЛАДКА SETTINGS ====================
-local SettingsTab = Window:CreateTab("SETTINGS", 4483362458)
+local function getPart(model, name)
+    local p = model:FindFirstChild(name)
+    if p and p:IsA("BasePart") then return p end
+    local alt = R6_MAP[name]
+    if alt then
+        local r6 = model:FindFirstChild(alt)
+        if r6 and r6:IsA("BasePart") then return r6 end
+    end
+    return nil
+end
 
-local SettingsSection = SettingsTab:CreateSection("Управление скриптом")
+local function getBoundingBox(model)
+    local head = model:FindFirstChild("Head")
+    if not head or not head:IsA("BasePart") then return nil end
+    local root = model:FindFirstChild("HumanoidRootPart") or head
+    if not root:IsA("BasePart") then return nil end
+    local topPos = head.Position + Vector3.new(0, head.Size.Y / 2, 0)
+    local bottomPos = root.Position - Vector3.new(0, 3, 0)
+    local topScreen, topOn = Camera:WorldToViewportPoint(topPos)
+    local bottomScreen, bottomOn = Camera:WorldToViewportPoint(bottomPos)
+    if not (topOn and bottomOn) then return nil end
+    local height = math.abs(bottomScreen.Y - topScreen.Y)
+    local width = height * 0.55
+    return { x = topScreen.X - width / 2, y = topScreen.Y, w = width, h = height, centerX = topScreen.X, topY = topScreen.Y, bottomY = bottomScreen.Y }
+end
 
--- Кнопка полной выгрузки
-SettingsTab:CreateButton({
-    Name = "Полная выгрузка скрипта",
-    Callback = function()
-        -- 1. Уведомление
-        Rayfield:Notify({
-            Title = "Выгрузка",
-            Content = "Скрипт выгружается...",
-            Duration = 2,
-            Image = 4483362458,
-        })
-        
-        -- 2. Уничтожение UI Rayfield (если поддерживается)
-        pcall(function()
-            if Rayfield.Destroy then
-                Rayfield:Destroy()
+local function updateESP()
+    if not Settings.ESPEnabled then return end
+    local playerSet = getPlayerCharacterSet()
+    local camPos = Camera.CFrame.Position
+    local vpSize = Camera.ViewportSize
+    local tracerOrigin = Vector2.new(vpSize.X / 2, vpSize.Y)
+    if Settings.ESPTracerOrigin == "Mouse" then
+        local m = UserInputService:GetMouseLocation()
+        tracerOrigin = Vector2.new(m.X, m.Y)
+    elseif Settings.ESPTracerOrigin == "Center" then
+        tracerOrigin = Vector2.new(vpSize.X / 2, vpSize.Y / 2)
+    end
+    local validModels = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then validModels[player.Character] = player end
+    end
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not playerSet[obj] and obj ~= LocalPlayer.Character and validModels[obj] == nil then validModels[obj] = false end
+    end
+    for model, entry in pairs(ESPObjects) do
+        local hum = model:FindFirstChildOfClass("Humanoid")
+        local head = model:FindFirstChild("Head")
+        local isDead = (not hum) or hum.Health <= 0
+        local isGone = not model.Parent or not head or not head:IsA("BasePart")
+        local tooFar = false
+        if not isGone and head then tooFar = (head.Position - camPos).Magnitude > Settings.ESPMaxDistance end
+        if isDead or isGone or tooFar or validModels[model] == nil then destroyESPEntry(model) end
+    end
+    for model, player in pairs(validModels) do
+        if not model.Parent then continue end
+        local hum = model:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.Health <= 0 then continue end
+        local head = model:FindFirstChild("Head")
+        if not head or not head:IsA("BasePart") then continue end
+        local dist = (head.Position - camPos).Magnitude
+        if dist > Settings.ESPMaxDistance then continue end
+        local entry = createESPEntry(model)
+        if not entry then continue end
+        local box = getBoundingBox(model)
+        entry.highlight.Enabled = true; entry.highlight.FillColor = Settings.ESPColor; entry.highlight.OutlineColor = Settings.ESPColor; entry.highlight.FillTransparency = 0.5
+
+        if Settings.ESPBoxes and box then
+            entry.boxOutline.Visible = true; entry.boxOutline.Size = Vector2.new(box.w, box.h); entry.boxOutline.Position = Vector2.new(box.x, box.y)
+            entry.boxOutline.Color = Color3.fromRGB(0, 0, 0); entry.box.Visible = true; entry.box.Size = Vector2.new(box.w, box.h)
+            entry.box.Position = Vector2.new(box.x, box.y); entry.box.Color = Settings.ESPColor
+        else entry.box.Visible = false; entry.boxOutline.Visible = false end
+
+        if Settings.ESPTracers and box then
+            entry.tracerOutline.Visible = true; entry.tracerOutline.From = tracerOrigin; entry.tracerOutline.To = Vector2.new(box.centerX, box.bottomY)
+            entry.tracerOutline.Color = Color3.fromRGB(0, 0, 0); entry.tracer.Visible = true; entry.tracer.From = tracerOrigin
+            entry.tracer.To = Vector2.new(box.centerX, box.bottomY); entry.tracer.Color = Settings.ESPColor
+        else entry.tracer.Visible = false; entry.tracerOutline.Visible = false end
+
+        if Settings.ESPNames and box then
+            local nameStr = player and player.Name or (model.Name ~= "Model" and model.Name or "Bot")
+            entry.name.Visible = true; entry.name.Text = nameStr; entry.name.Position = Vector2.new(box.centerX, box.topY - 16)
+            entry.name.Color = Settings.ESPColor; entry.name.Size = Settings.ESPTextSize
+        else entry.name.Visible = false end
+
+        if Settings.ESPDistance and box then
+            entry.distance.Visible = true; entry.distance.Text = string.format("[%d m]", math.floor(dist))
+            entry.distance.Position = Vector2.new(box.centerX, box.bottomY + 2); entry.distance.Color = Color3.fromRGB(200, 200, 200); entry.distance.Size = Settings.ESPTextSize
+        else entry.distance.Visible = false end
+
+        if Settings.ESPHealth and box then
+            local hp = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+            local barW = 3; local barX = box.x - 6
+            entry.healthBarBg.Visible = true; entry.healthBarBg.Size = Vector2.new(barW, box.h)
+            entry.healthBarBg.Position = Vector2.new(barX, box.y); entry.healthBarBg.Color = Color3.fromRGB(0, 0, 0)
+            entry.healthBar.Visible = true; entry.healthBar.Size = Vector2.new(barW, box.h * hp)
+            entry.healthBar.Position = Vector2.new(barX, box.y + box.h * (1 - hp))
+            entry.healthBar.Color = Color3.fromRGB(math.floor(255 * (1 - hp)), math.floor(255 * hp), 0)
+        else entry.healthBar.Visible = false; entry.healthBarBg.Visible = false end
+
+        if Settings.ESPSkeleton and box then
+            if #entry.skeletonLines == 0 then
+                for _ = 1, #SKELETON_PAIRS do
+                    table.insert(entry.skeletonLines, newDrawing("Line", { Thickness = 1, Color = Settings.ESPColor, Transparency = 1 }))
+                end
+            end
+            for i, pair in ipairs(SKELETON_PAIRS) do
+                local line = entry.skeletonLines[i]
+                local p1 = getPart(model, pair[1]); local p2 = getPart(model, pair[2])
+                if p1 and p2 then
+                    local s1, on1 = Camera:WorldToViewportPoint(p1.Position); local s2, on2 = Camera:WorldToViewportPoint(p2.Position)
+                    if on1 and on2 then
+                        line.Visible = true; line.From = Vector2.new(s1.X, s1.Y); line.To = Vector2.new(s2.X, s2.Y); line.Color = Settings.ESPColor
+                    else line.Visible = false end
+                else line.Visible = false end
+            end
+        else for _, line in ipairs(entry.skeletonLines) do line.Visible = false end end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if Settings.ESPEnabled then updateESP()
+    else if next(ESPObjects) ~= nil then clearAllESP() end end
+end)
+
+-- ==================== AIM / SILENT / RAPID ====================
+local function isVisible(targetPart, targetModel)
+    if not Settings.VisibleCheckEnabled then return true end
+    local localChar = LocalPlayer.Character
+    if not localChar then return false end
+    local origin = Camera.CFrame.Position
+    local delta = targetPart.Position - origin
+    if delta.Magnitude > Settings.MaxTargetDistance then return false end
+    local rayParams = RaycastParams.new()
+    rayParams.FilterDescendantsInstances = {localChar, targetModel}
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    local ray = Workspace:Raycast(origin, delta, rayParams)
+    return ray == nil
+end
+
+local targetCache = { part = nil, time = 0, result = nil }
+
+local function getBestTarget(targetPartName)
+    local now = tick()
+    if targetCache.part == targetPartName and (now - targetCache.time) < 0.016 then return targetCache.result end
+    local closest = nil
+    local shortestDist = Settings.FOV
+    local localChar = LocalPlayer.Character
+    local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    if not localChar or not localChar:FindFirstChild("HumanoidRootPart") then
+        targetCache.part = targetPartName; targetCache.time = now; targetCache.result = nil
+        return nil
+    end
+    local playerSet = getPlayerCharacterSet()
+    local function checkTarget(targetPart, targetModel)
+        if not targetPart or not targetPart.Parent then return end
+        if targetModel == LocalPlayer.Character then return end
+        if targetPart:IsDescendantOf(LocalPlayer.Character) then return end
+        local humanoid = targetModel:FindFirstChild("Humanoid")
+        if humanoid and humanoid.Health <= 0 then return end
+        local screenPos, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
+        if onScreen then
+            local dist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+            if dist < shortestDist then
+                if isVisible(targetPart, targetModel) then shortestDist = dist; closest = targetPart end
+            end
+        end
+    end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local targetPart = player.Character:FindFirstChild(targetPartName) or player.Character:FindFirstChild("HumanoidRootPart")
+            checkTarget(targetPart, player.Character)
+        end
+    end
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not playerSet[obj] then
+            local targetPart = obj:FindFirstChild(targetPartName) or obj:FindFirstChild("HumanoidRootPart")
+            checkTarget(targetPart, obj)
+        end
+    end
+    targetCache.part = targetPartName; targetCache.time = now; targetCache.result = closest
+    return closest
+end
+
+-- ==================== RAPID FIRE (WAVE FIX) ====================
+local WeaponConstants = nil
+local OriginalConstants = nil
+local RapidFireLoopActive = false
+local FastCastHooked = false
+
+local function findWeaponConstants()
+    if WeaponConstants then return WeaponConstants end
+    local success, gc = pcall(getgc, true)
+    if not success or not gc then return nil end
+    for _, obj in pairs(gc) do
+        if type(obj) == "table" and obj.Constants and obj.Constants.DEFAULT_FIRERATE then
+            WeaponConstants = obj.Constants
+            return WeaponConstants
+        end
+    end
+    return nil
+end
+
+local function setRapidFireConstants(state)
+    if state then
+        if not WeaponConstants then
+            task.spawn(function()
+                for i = 1, 50 do
+                    if findWeaponConstants() then break end
+                    task.wait(0.1)
+                end
+                if not WeaponConstants then
+                    warn("[SLAUGHTER] WeaponConstants не найдены. Возможно, оружие не в руках.")
+                    return
+                end
+                setRapidFireConstants(true)
+            end)
+            return
+        end
+        local constants = WeaponConstants
+        if not OriginalConstants then
+            OriginalConstants = {
+                DEFAULT_FIRERATE = constants.DEFAULT_FIRERATE,
+                DEFAULT_PISTOL_FIRERATE = constants.DEFAULT_PISTOL_FIRERATE,
+                DEFAULT_RELOAD_TIME = constants.DEFAULT_RELOAD_TIME,
+                DEFAULT_PISTOL_RELOAD_TIME = constants.DEFAULT_PISTOL_RELOAD_TIME,
+                DEFAULT_MAGAZINE = constants.DEFAULT_MAGAZINE,
+            }
+            getgenv().SlaughterOriginalConstants = OriginalConstants
+        end
+        constants.DEFAULT_FIRERATE = 0
+        constants.DEFAULT_PISTOL_FIRERATE = 0
+        constants.DEFAULT_RELOAD_TIME = 0
+        constants.DEFAULT_PISTOL_RELOAD_TIME = 0
+        constants.DEFAULT_MAGAZINE = 999999
+    else
+        if OriginalConstants and WeaponConstants then
+            for k, v in pairs(OriginalConstants) do
+                WeaponConstants[k] = v
+            end
+        end
+    end
+end
+
+local function speedUpAnimations()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    local animator = humanoid:FindFirstChildOfClass("Animator")
+    if not animator then return end
+    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+        local animName = track.Animation and track.Animation.Name:lower() or ""
+        if animName:find("reload") or animName:find("fire") or animName:find("bolt") or animName:find("shoot") or animName:find("primary") then
+            track:AdjustSpeed(1000)
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if Settings.UltraAnimations then speedUpAnimations() end
+    end
+end)
+
+local function hookFastCast()
+    if FastCastHooked then return true end
+    local success, FastCastRedux = pcall(function()
+        return require(Workspace.Parent.ReplicatedStorage.Common.Components.FastCastRedux)
+    end)
+    if not success or not FastCastRedux then return false end
+    local originalFire = FastCastRedux.Fire or (FastCastRedux.ActiveCast and FastCastRedux.ActiveCast.Fire)
+    if not originalFire then return false end
+    local newFire = function(self, origin, direction, ...)
+        local extraArgs = table.pack(...)
+        local isLocalShot = false
+        if origin then
+            local distToCamera = (origin - Camera.CFrame.Position).Magnitude
+            if distToCamera < 25 then isLocalShot = true end
+        end
+        if isLocalShot then
+            if Settings.SilentEnabled then
+                local target = getBestTarget(Settings.SilentPart)
+                if target then origin = Camera.CFrame.Position; direction = (target.Position - origin).Unit end
+            end
+            if Settings.RapidFireSpamEnabled then
+                task.spawn(function()
+                    for i = 1, Settings.BulletsPerShot do
+                        if not Settings.RapidFireSpamEnabled then break end
+                        originalFire(self, origin, direction, table.unpack(extraArgs, 1, extraArgs.n))
+                        task.wait(0.05)
+                    end
+                end)
+                return
+            end
+        end
+        return originalFire(self, origin, direction, table.unpack(extraArgs, 1, extraArgs.n))
+    end
+    if FastCastRedux.Fire then FastCastRedux.Fire = newFire
+    elseif FastCastRedux.ActiveCast then FastCastRedux.ActiveCast.Fire = newFire end
+    FastCastHooked = true
+    return true
+end
+
+task.spawn(function() while not hookFastCast() do task.wait(2) end end)
+
+-- ==================== ЛОГИКА АИМА ====================
+local aimConnection = nil
+local lastFireTime = 0
+
+local function getAngleDelta(fromCF, toCF)
+    local dot = math.clamp(fromCF.LookVector:Dot(toCF.LookVector), -1, 1)
+    return math.deg(math.acos(dot))
+end
+
+local function aimAt(target, dt)
+    local desired = CFrame.new(Camera.CFrame.Position, target.Position)
+    if Settings.AimSmoothness <= 0 then Camera.CFrame = desired; return end
+    local speedDegPerSec = 720 / Settings.AimSmoothness
+    local angle = getAngleDelta(Camera.CFrame, desired)
+    if angle < 0.1 then Camera.CFrame = desired; return end
+    local step = math.clamp((speedDegPerSec * dt) / angle, 0, 1)
+    Camera.CFrame = Camera.CFrame:Lerp(desired, step)
+end
+
+local function smartAutoFire(aimTarget)
+    if not Settings.AutoFireEnabled then return end
+    if not aimTarget then return end
+    local now = tick()
+    if now - lastFireTime < 0.1 then return end
+    local screenPos, onScreen = Camera:WorldToViewportPoint(aimTarget.Position)
+    if not onScreen then return end
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    if (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude > 50 then return end
+    lastFireTime = now
+    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+    task.wait(0.05)
+    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+end
+
+local function startAimBot()
+    if aimConnection then aimConnection:Disconnect() end
+    aimConnection = RunService.RenderStepped:Connect(function(dt)
+        if not Settings.AimBotEnabled then return end
+        local target = getBestTarget(Settings.AimPart)
+        if target then aimAt(target, dt); smartAutoFire(target) end
+    end)
+end
+
+startAimBot()
+
+task.spawn(function()
+    while task.wait(0.05) do
+        if Settings.AutoFireEnabled and Settings.SilentEnabled and not Settings.AimBotEnabled then
+            local target = getBestTarget(Settings.SilentPart)
+            if target then
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+                task.wait(0.03)
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+            end
+        end
+    end
+end)
+
+-- ==================== HITBOX ====================
+local function applyHitbox(part, expand)
+    if not part or not part:IsA("BasePart") then return end
+    if expand then
+        if not OriginalHitboxes[part] then
+            OriginalHitboxes[part] = { Size = part.Size, Transparency = part.Transparency, CanCollide = part.CanCollide, Massless = part.Massless }
+        end
+        part.CanCollide = false; part.Massless = true
+        part.Size = OriginalHitboxes[part].Size * Settings.HitboxSize; part.Transparency = Settings.HitboxTransparency
+    else
+        local orig = OriginalHitboxes[part]
+        if orig then
+            part.Size = orig.Size; part.Transparency = orig.Transparency
+            part.CanCollide = orig.CanCollide; part.Massless = orig.Massless
+            OriginalHitboxes[part] = nil
+        end
+    end
+end
+
+local function updateHitboxes()
+    if not Settings.HitboxEnabled then return end
+    local playerSet = getPlayerCharacterSet()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local part = player.Character:FindFirstChild("Hitbox_Head") or player.Character:FindFirstChild("Head")
+            if part then applyHitbox(part, true) end
+        end
+    end
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not playerSet[obj] and obj ~= LocalPlayer.Character then
+            local part = obj:FindFirstChild("Hitbox_Head") or obj:FindFirstChild("Head")
+            if part then applyHitbox(part, true) end
+        end
+    end
+end
+
+local function restoreAllHitboxes()
+    for part, _ in pairs(OriginalHitboxes) do applyHitbox(part, false) end
+    OriginalHitboxes = {}
+end
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if Settings.HitboxEnabled then updateHitboxes() end
+    end
+end)
+
+-- ==================== RESPAWN ====================
+local InstantRespawnEnabled = false
+local respawnConnection = nil
+local lastRespawnTime = 0
+
+local function setInstantRespawn(state)
+    InstantRespawnEnabled = state
+    if respawnConnection then respawnConnection:Disconnect(); respawnConnection = nil end
+    if state then
+        respawnConnection = RunService.Heartbeat:Connect(function()
+            local char = LocalPlayer.Character
+            if not char then return end
+            local humanoid = char:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health <= 0 and (tick() - lastRespawnTime) > 0.3 then
+                lastRespawnTime = tick()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+                task.wait(0.01)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
             end
         end)
-        
-        -- 3. Очистка окружения (базовая)
-        -- Внимание: getgenv() специфичен для executor'ов
-        if getgenv then
-            -- Удаляем переменные, которые мог создать этот скрипт
-            getgenv().Rayfield = nil
-            -- Добавь сюда другие переменные твоего скрипта
+    end
+end
+
+-- ==================== BHOP ====================
+local BHopEnabled = false
+local BHopTargetSpeed = 49
+local BHopJumpPower = 0
+local BHopJumping = false
+local originalWalkSpeed = nil
+local originalJumpPower = nil
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Space then BHopJumping = true end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gameProcessed)
+    if input.KeyCode == Enum.KeyCode.Space then BHopJumping = false end
+end)
+
+UserInputService.WindowFocusReleased:Connect(function() BHopJumping = false end)
+
+local bhopConnection = RunService.Heartbeat:Connect(function()
+    if not BHopEnabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return end
+    if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
+    if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
+    humanoid.WalkSpeed = BHopTargetSpeed
+    if BHopJumpPower > 0 then humanoid.JumpPower = BHopJumpPower; humanoid.UseJumpPower = true
+    else humanoid.JumpPower = originalJumpPower end
+    if BHopJumping and humanoid.FloorMaterial ~= Enum.Material.Air then humanoid.Jump = true end
+end)
+
+local function setBHop(state)
+    BHopEnabled = state
+    if not state then
+        local char = LocalPlayer.Character
+        if char then
+            local humanoid = char:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                if originalWalkSpeed then humanoid.WalkSpeed = originalWalkSpeed end
+                if originalJumpPower then humanoid.JumpPower = originalJumpPower end
+            end
         end
-        
-        -- 4. Попытка остановить циклы (если использовались)
-        -- Если ты использовал task.spawn или RunService, их нужно останавливать отдельно
-        
-        print("[Executor Hub] Скрипт выгружен.")
-    end,
+        originalWalkSpeed = nil; originalJumpPower = nil; BHopJumping = false
+    end
+end
+
+-- ==================== MAGNET ====================
+local MagnetEnabled = false
+local MagnetTargetPlayers = true
+local MagnetTargetBots = true
+local MagnetConnection = nil
+local SavedAnchors = {}
+
+local function startMagnet()
+    if MagnetConnection then MagnetConnection:Disconnect() end
+    MagnetConnection = RunService.RenderStepped:Connect(function()
+        if not MagnetEnabled then return end
+        local myChar = LocalPlayer.Character
+        if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
+        local playerSet = getPlayerCharacterSet()
+        local targetPoint = Camera.CFrame.Position + (Camera.CFrame.LookVector * 10)
+        local function pullModel(model)
+            if not model then return end
+            local targetPart = model:FindFirstChild("Head") or model:FindFirstChild("Hitbox_Head")
+            if not targetPart then return end
+            local hum = model:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then return end
+            if model == myChar then return end
+            if not targetPart.Anchored then targetPart.Anchored = true; SavedAnchors[targetPart] = true end
+            targetPart.CFrame = CFrame.new(targetPoint, targetPoint + Camera.CFrame.LookVector)
+            local root = model:FindFirstChild("HumanoidRootPart")
+            if root then
+                if not root.Anchored then root.Anchored = true; SavedAnchors[root] = true end
+                root.CFrame = targetPart.CFrame * CFrame.new(0, -1.5, 0)
+            end
+        end
+        if MagnetTargetPlayers then
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character then pullModel(player.Character) end
+            end
+        end
+        if MagnetTargetBots then
+            for _, obj in ipairs(Workspace:GetDescendants()) do
+                if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not playerSet[obj] and obj ~= myChar then pullModel(obj) end
+            end
+        end
+    end)
+end
+
+local function stopMagnet()
+    if MagnetConnection then MagnetConnection:Disconnect() end
+    for part, _ in pairs(SavedAnchors) do
+        if part and part.Parent then part.Anchored = false end
+    end
+    SavedAnchors = {}
+end
+
+-- ==================== KILL SOUND ====================
+local KillSoundEnabled = false
+local killSoundConnection = nil
+local CUSTOM_KILL_ID = "rbxassetid://8679627751"
+local CUSTOM_HEADSHOT_ID = "rbxassetid://8679627751"
+local ORIGINAL_KILL_ID = "128825426756691"
+local ORIGINAL_HEADSHOT_ID = "75228431293068"
+local myKillSound = Instance.new("Sound")
+myKillSound.SoundId = CUSTOM_KILL_ID; myKillSound.Volume = 2; myKillSound.Parent = SoundService
+local myHeadshotSound = Instance.new("Sound")
+myHeadshotSound.SoundId = CUSTOM_HEADSHOT_ID; myHeadshotSound.Volume = 2; myHeadshotSound.Parent = SoundService
+
+local function handleNewSound(sound)
+    if not sound:IsA("Sound") then return end
+    local isKill = string.find(sound.SoundId, ORIGINAL_KILL_ID, 1, true)
+    local isHeadshot = string.find(sound.SoundId, ORIGINAL_HEADSHOT_ID, 1, true)
+    if isKill or isHeadshot then
+        sound.Volume = 0; sound.Playing = false
+        if isKill then myKillSound:Play() elseif isHeadshot then myHeadshotSound:Play() end
+        task.delay(1, function() if sound and sound.Parent then sound:Destroy() end end)
+    end
+end
+
+local function setKillSound(state)
+    KillSoundEnabled = state
+    if killSoundConnection then killSoundConnection:Disconnect(); killSoundConnection = nil end
+    if state then
+        killSoundConnection = game.DescendantAdded:Connect(function(obj)
+            if obj:IsA("Sound") then
+                task.spawn(function() task.wait(0.01); handleNewSound(obj) end)
+            end
+        end)
+    end
+end
+
+-- ==================== UI (RAYFIELD) ====================
+local Window = Rayfield:CreateWindow({
+    name = "SLAUGHTER 1.3.1",
+    subtitle = "Wave Optimized",
+    sidebarLayout = true,
+    configuration = { autoSave = true, autoLoad = true, fileName = "SLAUGHTER_WAVE" }
 })
 
--- Кнопка перезагрузки (на всякий случай)
+local CombatTab = Window:CreateTab({ name = "COMBAT", icon = 4483345998 })
+CombatTab:CreateSection("General Settings")
+CombatTab:CreateSlider({ name = "FOV Radius", range = {50, 600}, increment = 10, suffix = "", flag = "FOV", currentValue = 200, callback = function(v) Settings.FOV = v end })
+CombatTab:CreateSlider({ name = "Max Target Distance", range = {100, 5000}, increment = 100, suffix = "", flag = "MaxDist", currentValue = 1000, callback = function(v) Settings.MaxTargetDistance = v end })
+CombatTab:CreateToggle({ name = "Visible Check", flag = "VisCheck", currentValue = true, callback = function(s) Settings.VisibleCheckEnabled = s end })
+CombatTab:CreateToggle({ name = "Auto Fire", flag = "AutoFire", currentValue = false, callback = function(s) Settings.AutoFireEnabled = s end })
+
+CombatTab:CreateSection("AimBot Settings")
+CombatTab:CreateToggle({ name = "Enable AimBot", flag = "AimBot", currentValue = false, callback = function(s) Settings.AimBotEnabled = s end })
+CombatTab:CreateSlider({ name = "Smoothness", range = {0, 20}, increment = 1, suffix = "", flag = "Smoothness", currentValue = 1, callback = function(v) Settings.AimSmoothness = v end })
+CombatTab:CreateDropdown({ name = "Target Part", options = {"Head", "HumanoidRootPart", "UpperTorso"}, currentOption = {"Head"}, flag = "AimPart", callback = function(o) Settings.AimPart = o[1] end })
+
+CombatTab:CreateSection("Silent Aim Settings")
+CombatTab:CreateToggle({ name = "Enable Silent Aim", flag = "SilentAim", currentValue = false, callback = function(s) Settings.SilentEnabled = s end })
+CombatTab:CreateDropdown({ name = "Silent Target Part", options = {"Hitbox_Head", "Head", "HumanoidRootPart"}, currentOption = {"Hitbox_Head"}, flag = "SilentPart", callback = function(o) Settings.SilentPart = o[1] end })
+
+CombatTab:CreateSection("Rapid Fire Settings")
+CombatTab:CreateToggle({ name = "Rapid Fire", flag = "RapidFire", currentValue = false, callback = function(s) Settings.RapidFireConstantsEnabled = s; setRapidFireConstants(s) end })
+CombatTab:CreateToggle({ name = "Multi-Bullet Spam", flag = "MultiBullet", currentValue = false, callback = function(s) Settings.RapidFireSpamEnabled = s end })
+CombatTab:CreateToggle({ name = "Ultra Animations", flag = "UltraAnim", currentValue = false, callback = function(s) Settings.UltraAnimations = s end })
+CombatTab:CreateSlider({ name = "Bullets Per Shot", range = {1, 50}, increment = 1, suffix = "", flag = "BulletsPer", currentValue = 10, callback = function(v) Settings.BulletsPerShot = v end })
+
+local ESPTab = Window:CreateTab({ name = "ESP", icon = 3947051614 })
+ESPTab:CreateSection("ESP Settings")
+ESPTab:CreateToggle({ name = "Enable ESP", flag = "ESPEnabled", currentValue = false, callback = function(s) Settings.ESPEnabled = s; if not s then clearAllESP() end end })
+ESPTab:CreateToggle({ name = "Boxes", flag = "ESPBoxes", currentValue = false, callback = function(s) Settings.ESPBoxes = s end })
+ESPTab:CreateToggle({ name = "Tracers", flag = "ESPTracers", currentValue = false, callback = function(s) Settings.ESPTracers = s end })
+ESPTab:CreateToggle({ name = "Names", flag = "ESPNames", currentValue = false, callback = function(s) Settings.ESPNames = s end })
+ESPTab:CreateToggle({ name = "Distance", flag = "ESPDistance", currentValue = false, callback = function(s) Settings.ESPDistance = s end })
+ESPTab:CreateToggle({ name = "Health Bar", flag = "ESPHealth", currentValue = false, callback = function(s) Settings.ESPHealth = s end })
+ESPTab:CreateToggle({ name = "Skeleton", flag = "ESPSkeleton", currentValue = false, callback = function(s) Settings.ESPSkeleton = s end })
+ESPTab:CreateDropdown({ name = "Tracer Origin", options = {"Bottom", "Mouse", "Center"}, currentOption = {"Bottom"}, flag = "TracerOrigin", callback = function(o) Settings.ESPTracerOrigin = o[1] end })
+ESPTab:CreateSlider({ name = "Max ESP Distance", range = {100, 5000}, increment = 100, suffix = "", flag = "MaxESP", currentValue = 1000, callback = function(v) Settings.ESPMaxDistance = v end })
+ESPTab:CreateSlider({ name = "Text Size", range = {10, 24}, increment = 1, suffix = "", flag = "TextSize", currentValue = 14, callback = function(v) Settings.ESPTextSize = v end })
+ESPTab:CreateColorPicker({ name = "ESP Color", color = Color3.fromRGB(255, 0, 0), flag = "ESPColor", callback = function(c) Settings.ESPColor = c; for model, entry in pairs(ESPObjects) do if entry.highlight and entry.highlight.Parent then entry.highlight.FillColor = c; entry.highlight.OutlineColor = c end end end })
+
+local VisualTab = Window:CreateTab({ name = "VISUAL", icon = 4483345998 })
+VisualTab:CreateSection("Night Mode Settings")
+VisualTab:CreateToggle({ name = "Enable Night Mode", flag = "NightMode", currentValue = false, callback = function(s) Settings.NightModeEnabled = s; updateNightMode(s) end })
+VisualTab:CreateSlider({ name = "Night Intensity", range = {-1.0, 0.0}, increment = 0.05, suffix = "", flag = "NightIntensity", currentValue = -0.2, callback = function(v) Settings.NightIntensity = v; nightModeCC.Brightness = v end })
+VisualTab:CreateSlider({ name = "Night Saturation", range = {-1.0, 1.0}, increment = 0.05, suffix = "", flag = "NightSat", currentValue = -0.3, callback = function(v) Settings.NightSaturation = v; nightModeCC.Saturation = v end })
+VisualTab:CreateColorPicker({ name = "Night Tint Color", color = Color3.fromRGB(100, 120, 180), flag = "NightTint", callback = function(c) Settings.NightTint = c; nightModeCC.TintColor = c end })
+VisualTab:CreateSection("Weather Changer")
+VisualTab:CreateDropdown({ name = "Select Weather", options = {"None", "Rain", "Snow"}, currentOption = {"None"}, flag = "Weather", callback = function(option) setWeather(option[1]) end })
+VisualTab:CreateSection("Time Changer")
+VisualTab:CreateDropdown({ name = "Select Time", options = {"None", "Morning", "Day", "Evening", "Night"}, currentOption = {"None"}, flag = "Time", callback = function(option) setTimeOfDay(option[1]) end })
+VisualTab:CreateSection("Fog Changer")
+VisualTab:CreateSlider({ name = "Fog Distance", range = {100, 5000}, increment = 100, suffix = "", flag = "FogEnd", currentValue = 1000, callback = function(v) Settings.FogEnd = v; setFog() end })
+VisualTab:CreateColorPicker({ name = "Fog Color", color = Color3.fromRGB(192, 192, 192), flag = "FogColor", callback = function(c) Settings.FogColor = c; setFog() end })
+
+local MiscTab = Window:CreateTab({ name = "MISC", icon = 4483345998 })
+MiscTab:CreateSection("BunnyHop")
+MiscTab:CreateToggle({ name = "Enable BunnyHop", flag = "BHop", currentValue = false, callback = function(state) setBHop(state) end })
+MiscTab:CreateSlider({ name = "Max Speed", range = {10, 100}, increment = 1, suffix = "", flag = "BHopSpeed", currentValue = 49, callback = function(v) BHopTargetSpeed = v end })
+MiscTab:CreateSlider({ name = "Jump Power", range = {0, 200}, increment = 5, suffix = "", flag = "BHopJump", currentValue = 0, callback = function(v) BHopJumpPower = v end })
+MiscTab:CreateSection("Magnet (Hard Lock)")
+MiscTab:CreateToggle({ name = "Enable Magnet", flag = "Magnet", currentValue = false, callback = function(s) MagnetEnabled = s; if s then startMagnet() else stopMagnet() end end })
+MiscTab:CreateToggle({ name = "Target Players", flag = "MagnetPlayers", currentValue = true, callback = function(s) MagnetTargetPlayers = s end })
+MiscTab:CreateToggle({ name = "Target Bots", flag = "MagnetBots", currentValue = true, callback = function(s) MagnetTargetBots = s end })
+MiscTab:CreateSection("Hitbox Expander")
+MiscTab:CreateToggle({ name = "Enable Hitbox Expander", flag = "HitboxExp", currentValue = false, callback = function(s) Settings.HitboxEnabled = s; if not s then restoreAllHitboxes() end end })
+MiscTab:CreateSlider({ name = "Head Size", range = {5.0, 30.0}, increment = 1.0, suffix = "", flag = "HitboxSize", currentValue = 10.0, callback = function(v) Settings.HitboxSize = v end })
+MiscTab:CreateSlider({ name = "Transparency", range = {0.0, 1.0}, increment = 0.1, suffix = "", flag = "HitboxTrans", currentValue = 0.7, callback = function(v) Settings.HitboxTransparency = v end })
+MiscTab:CreateSection("Respawn")
+MiscTab:CreateToggle({ name = "Instant Respawn", flag = "InstaRespawn", currentValue = false, callback = function(s) setInstantRespawn(s) end })
+MiscTab:CreateSection("Kill Sound")
+MiscTab:CreateToggle({ name = "Enable Kill Sound", flag = "KillSound", currentValue = false, callback = function(s) setKillSound(s) end })
+
+local SettingsTab = Window:CreateTab({ name = "SETTINGS", icon = 6031094667 })
+SettingsTab:CreateSection("Actions")
 SettingsTab:CreateButton({
-    Name = "Перезагрузить UI",
-    Callback = function()
-        -- Просто уведомление, так как полноценная перезагрузка требует перезапуска скрипта
-        Rayfield:Notify({
-            Title = "Инфо",
-            Content = "Для перезагрузки выполни скрипт заново",
-            Duration = 3,
-            Image = 4483362458,
-        })
-    end,
-})
+    name = "UNLOAD SCRIPT",
+    callback = function()
+        Settings.AimBotEnabled = false; Settings.ESPEnabled = false; Settings.SilentEnabled = false
+        Settings.AutoFireEnabled = false; Settings.RapidFireConstantsEnabled = false; Settings.RapidFireSpamEnabled = false
+        Settings.UltraAnimations = false; Settings.HitboxEnabled = false; Settings.NightModeEnabled = false
+        BHopEnabled = false; InstantRespawnEnabled = false; KillSoundEnabled = false; MagnetEnabled = false
 
--- Загрузка конфигурации (если включено сохранение)
-Rayfield:LoadConfiguration()
+        setRapidFireConstants(false)
+        clearAllESP(); restoreAllHitboxes(); setInstantRespawn(false); setKillSound(false); stopMagnet()
+        updateNightMode(false); setWeather("None"); setTimeOfDay("None")
+
+        if nightModeCC then nightModeCC:Destroy() end
+        if sky then sky:Destroy() end
+        if sunRays then sunRays:Destroy() end
+        if weatherFolder then weatherFolder:Destroy() end
+        if rainSound then rainSound:Destroy() end
+        if myKillSound then myKillSound:Destroy() end
+        if myHeadshotSound then myHeadshotSound:Destroy() end
+
+        if aimConnection then aimConnection:Disconnect() end
+        setBHop(false)
+        if LocalPlayer.Character then
+            local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum and originalJumpPower then hum.JumpPower = originalJumpPower end
+        end
+        if bhopConnection then bhopConnection:Disconnect() end
+        if fovCircle then fovCircle:Remove() end
+
+        if Window and Window.Unload then pcall(function() Window:Unload() end) end
+        local CoreGui = game:GetService("CoreGui")
+        for _, gui in pairs(CoreGui:GetChildren()) do
+            if gui:IsA("ScreenGui") and (gui.Name:find("Rayfield") or gui.Name == "Rayfield") then
+                pcall(function() gui:Destroy() end)
+            end
+        end
+    end
+})
