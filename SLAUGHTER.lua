@@ -1,8 +1,8 @@
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 
 local Window = Rayfield:CreateWindow({
-    name = "SLAUGHTER 2.0",
-    subtitle = "BETA VERSION",
+    name = "SLAUGHTER",
+    subtitle = "RELIZE: 2.0",
     sidebarLayout = true,
     configuration = {
         autoSave = false,
@@ -53,15 +53,15 @@ local Settings = {
     NightIntensity = -0.2,
     NightSaturation = -0.3,
     NightTint = Color3.fromRGB(100, 120, 180),
-    CurrentWeather = "None",
-    CurrentTime = "None",
     FogEnd = 1000,
     FogColor = Color3.fromRGB(192, 192, 192),
+    NewYearModeEnabled = false,
+    MagicBulletEnabled = false,
 }
 
 local OriginalHitboxes = {}
 
--- Визуальные эффекты
+-- Визуальные эффекты (Ночной режим)
 local nightModeCC = Instance.new("ColorCorrectionEffect")
 nightModeCC.Name = "SlaughterNightMode"
 nightModeCC.Brightness = Settings.NightIntensity
@@ -71,209 +71,102 @@ nightModeCC.TintColor = Settings.NightTint
 nightModeCC.Enabled = false
 nightModeCC.Parent = Lighting
 
-local weatherFolder = Instance.new("Folder", Workspace)
-weatherFolder.Name = "SlaughterWeather"
+-- ==================== NEW YEAR MODE (SNOW) ====================
+local nySnowPart = nil
+local nyCC = nil
 
-local sky = Instance.new("Sky", Lighting)
-sky.Name = "SlaughterSky"
-
-local sunRays = Instance.new("SunRaysEffect", Lighting)
-sunRays.Name = "SlaughterSunRays"
-sunRays.Intensity = 0.1
-sunRays.Spread = 0.5
-
-local rainSound = Instance.new("Sound")
-pcall(function()
-    rainSound.SoundId = "rbxassetid://9112966288"
-end)
-rainSound.Looped = true
-rainSound.Volume = 0.5
-rainSound.Parent = SoundService
-
-local OriginalLighting = {
-    ClockTime = Lighting.ClockTime,
-    Brightness = Lighting.Brightness,
-    FogEnd = Lighting.FogEnd,
-    FogStart = Lighting.FogStart,
-    FogColor = Lighting.FogColor,
-    Ambient = Lighting.Ambient,
-    OutdoorAmbient = Lighting.OutdoorAmbient
-}
-
--- [TIME CHANGER]
-local function setTimeOfDay(timeName)
-    Settings.CurrentTime = timeName
-    if timeName == "None" then
-        Lighting.ClockTime = OriginalLighting.ClockTime
-        sunRays.Enabled = false
-        sky.SkyboxBk = ""
-        sky.SkyboxDn = ""
-        sky.SkyboxFt = ""
-        sky.SkyboxLf = ""
-        sky.SkyboxRt = ""
-        sky.SkyboxUp = ""
-        sky.SunAngularSize = 21
-        sky.MoonAngularSize = 11
-        Lighting.GlobalShadows = true
-        Lighting.ShadowSoftness = 0.3
-        Lighting.EnvironmentDiffuseScale = 0
-        Lighting.EnvironmentSpecularScale = 0
-        return
-    end
-
-    sunRays.Enabled = true
-    Lighting.GlobalShadows = true
-
-    if timeName == "Morning" then
-        Lighting.ClockTime = 6
-        sunRays.Intensity = 0.1
-        sunRays.Spread = 0.5
-        Lighting.Brightness = 1.5
-        Lighting.EnvironmentDiffuseScale = 0.1
-        Lighting.EnvironmentSpecularScale = 0.1
-        sky.SkyboxBk = "rbxassetid://1018282809"
-        sky.SkyboxDn = "rbxassetid://1018282809"
-        sky.SkyboxFt = "rbxassetid://1018282809"
-        sky.SkyboxLf = "rbxassetid://1018282809"
-        sky.SkyboxRt = "rbxassetid://1018282809"
-        sky.SkyboxUp = "rbxassetid://1018282809"
-    elseif timeName == "Day" then
-        Lighting.ClockTime = 14
-        sunRays.Intensity = 0.05
-        sunRays.Spread = 0.8
-        Lighting.Brightness = 3
-        Lighting.EnvironmentDiffuseScale = 0.2
-        Lighting.EnvironmentSpecularScale = 0.2
-        sky.SkyboxBk = "rbxassetid://1018282809"
-        sky.SkyboxDn = "rbxassetid://1018282809"
-        sky.SkyboxFt = "rbxassetid://1018282809"
-        sky.SkyboxLf = "rbxassetid://1018282809"
-        sky.SkyboxRt = "rbxassetid://1018282809"
-        sky.SkyboxUp = "rbxassetid://1018282809"
-    elseif timeName == "Evening" then
-        Lighting.ClockTime = 18
-        sunRays.Intensity = 0.2
-        sunRays.Spread = 1.0
-        Lighting.Brightness = 1.0
-        Lighting.EnvironmentDiffuseScale = 0.1
-        Lighting.EnvironmentSpecularScale = 0.1
-        sky.SkyboxBk = "rbxassetid://1018282809"
-        sky.SkyboxDn = "rbxassetid://1018282809"
-        sky.SkyboxFt = "rbxassetid://1018282809"
-        sky.SkyboxLf = "rbxassetid://1018282809"
-        sky.SkyboxRt = "rbxassetid://1018282809"
-        sky.SkyboxUp = "rbxassetid://1018282809"
-    elseif timeName == "Night" then
-        Lighting.ClockTime = 0
-        sunRays.Enabled = false
-        Lighting.Brightness = 0.2
-        Lighting.EnvironmentDiffuseScale = 0
-        Lighting.EnvironmentSpecularScale = 0
-        sky.SkyboxBk = "rbxassetid://1018282809"
-        sky.SkyboxDn = "rbxassetid://1018282809"
-        sky.SkyboxFt = "rbxassetid://1018282809"
-        sky.SkyboxLf = "rbxassetid://1018282809"
-        sky.SkyboxRt = "rbxassetid://1018282809"
-        sky.SkyboxUp = "rbxassetid://1018282809"
-    end
-end
-
--- [WEATHER CHANGER]
-local function clearWeather()
-    for _, v in ipairs(weatherFolder:GetChildren()) do
-        v:Destroy()
-    end
-    rainSound:Stop()
-end
-
-local function setWeather(weatherName)
-    Settings.CurrentWeather = weatherName
-    clearWeather()
-    if weatherName == "None" then return end
-
-    local emitterPart = Instance.new("Part")
-    emitterPart.Size = Vector3.new(10, 10, 10)
-    emitterPart.Transparency = 1
-    emitterPart.Anchored = true
-    emitterPart.CanCollide = false
-    emitterPart.Parent = weatherFolder
-
-    if weatherName == "Rain" then
-        Lighting.FogEnd = 500
-        Lighting.FogColor = Color3.fromRGB(150, 150, 150)
-        rainSound:Play()
-
-        local rainEmitter = Instance.new("ParticleEmitter")
-        rainEmitter.Texture = "rbxassetid://241876428"
-        rainEmitter.Rate = 3000
-        rainEmitter.Lifetime = NumberRange.new(0.5, 1)
-        rainEmitter.Speed = NumberRange.new(100, 150)
-        rainEmitter.Acceleration = Vector3.new(0, -100, 0)
-        rainEmitter.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.1),
-            NumberSequenceKeypoint.new(1, 0.1)
-        })
-        rainEmitter.Rotation = NumberRange.new(0, 360)
-        rainEmitter.Color = ColorSequence.new(Color3.fromRGB(200, 200, 255))
-        rainEmitter.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.3),
-            NumberSequenceKeypoint.new(1, 0.8)
-        })
-        rainEmitter.Parent = emitterPart
-    elseif weatherName == "Snow" then
-        Lighting.FogEnd = 800
-        Lighting.FogColor = Color3.fromRGB(200, 200, 200)
-
-        local snowEmitter = Instance.new("ParticleEmitter")
-        snowEmitter.Texture = "rbxassetid://241876428"
-        snowEmitter.Rate = 2000
-        snowEmitter.Lifetime = NumberRange.new(3, 5)
-        snowEmitter.Speed = NumberRange.new(5, 10)
-        snowEmitter.Acceleration = Vector3.new(0, -5, 0)
-        snowEmitter.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.3),
-            NumberSequenceKeypoint.new(1, 0.5)
-        })
-        snowEmitter.Rotation = NumberRange.new(0, 360)
-        snowEmitter.RotSpeed = NumberRange.new(-20, 20)
-        snowEmitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
-        snowEmitter.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.5),
-            NumberSequenceKeypoint.new(1, 0.9)
-        })
-        snowEmitter.Parent = emitterPart
-    end
-
-    task.spawn(function()
-        while Settings.CurrentWeather == weatherName do
-            if emitterPart and emitterPart.Parent then
-                emitterPart.Position = Camera.CFrame.Position + Vector3.new(0, 30, 0)
-            end
-            task.wait(0.05)
-        end
-    end)
-end
-
--- [FOG CHANGER]
-local function setFog()
-    if Settings.NightModeEnabled then return end
-    Lighting.FogEnd = Settings.FogEnd
-    Lighting.FogColor = Settings.FogColor
-end
-
-local function updateNightMode(state)
+local function toggleNewYearMode(state)
+    Settings.NewYearModeEnabled = state
+    
     if state then
-        nightModeCC.Enabled = true
-        Lighting.Ambient = Color3.fromRGB(15, 15, 25)
-        Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 50)
-        Lighting.Brightness = 0.5
+        if not nySnowPart then
+            nySnowPart = Instance.new("Part")
+            nySnowPart.Name = "NewYearSnowPart"
+            nySnowPart.Size = Vector3.new(1, 1, 1)
+            nySnowPart.Transparency = 1
+            nySnowPart.Anchored = true
+            nySnowPart.CanCollide = false
+            nySnowPart.Parent = Workspace
+            
+            local snowEmitter = Instance.new("ParticleEmitter")
+            snowEmitter.Texture = "rbxassetid://241876428"
+            snowEmitter.Rate = 1000
+            snowEmitter.Lifetime = NumberRange.new(3, 5)
+            snowEmitter.Speed = NumberRange.new(5, 10)
+            snowEmitter.Acceleration = Vector3.new(0, -5, 0)
+            snowEmitter.Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.3),
+                NumberSequenceKeypoint.new(1, 0.5)
+            })
+            snowEmitter.Rotation = NumberRange.new(0, 360)
+            snowEmitter.RotSpeed = NumberRange.new(-20, 20)
+            snowEmitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+            snowEmitter.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.5),
+                NumberSequenceKeypoint.new(1, 0.9)
+            })
+            snowEmitter.Parent = nySnowPart
+        end
+        
+        if not nyCC then
+            nyCC = Instance.new("ColorCorrectionEffect")
+            nyCC.Name = "NewYearCC"
+            nyCC.TintColor = Color3.fromRGB(180, 220, 255)
+            nyCC.Brightness = 0.1
+            nyCC.Contrast = 0.1
+            nyCC.Parent = Lighting
+        end
+        
+        task.spawn(function()
+            while Settings.NewYearModeEnabled do
+                if nySnowPart and nySnowPart.Parent and Camera then
+                    nySnowPart.CFrame = Camera.CFrame * CFrame.new(0, 30, -50)
+                end
+                task.wait(0.05)
+            end
+        end)
+        
     else
-        nightModeCC.Enabled = false
-        Lighting.Ambient = OriginalLighting.Ambient
-        Lighting.OutdoorAmbient = OriginalLighting.OutdoorAmbient
-        Lighting.Brightness = OriginalLighting.Brightness
+        if nySnowPart then
+            nySnowPart:Destroy()
+            nySnowPart = nil
+        end
+        if nyCC then
+            nyCC:Destroy()
+            nyCC = nil
+        end
     end
 end
+-- =====================================================
+
+-- ==================== MAGIC BULLET (NOCLIP) ====================
+local function toggleMagicBullet(state)
+    Settings.MagicBulletEnabled = state
+    local map = workspace:FindFirstChild("Map")
+    if not map then return end
+
+    if state then
+        for _, part in ipairs(map:GetDescendants()) do
+            if part:IsA("BasePart") then
+                if part:GetAttribute("OriginalCanCollide") == nil then
+                    part:SetAttribute("OriginalCanCollide", part.CanCollide)
+                end
+                part.CanCollide = false
+            end
+        end
+    else
+        for _, part in ipairs(map:GetDescendants()) do
+            if part:IsA("BasePart") then
+                local orig = part:GetAttribute("OriginalCanCollide")
+                if orig ~= nil then
+                    part.CanCollide = orig
+                    part:SetAttribute("OriginalCanCollide", nil)
+                end
+            end
+        end
+    end
+end
+-- =====================================================
 
 local fovCircle = Drawing.new("Circle")
 fovCircle.Thickness = 1.5
@@ -723,12 +616,10 @@ local OriginalConstants = nil
 
 local function findWeaponConstants()
     if WeaponConstants then return WeaponConstants end
-    -- Защита от краша: оборачиваем getgc в pcall и проверяем таблицу
     local success, gc = pcall(getgc, true)
     if not success or type(gc) ~= "table" then return nil end
     
     for _, obj in pairs(gc) do
-        -- Безопасная проверка, чтобы не наткнуться на виртуальные поля ModuleScript
         if type(obj) == "table" then
             local success2, constants = pcall(function() return obj.Constants end)
             if success2 and type(constants) == "table" then
@@ -1223,6 +1114,9 @@ CombatTab:CreateToggle({ name = "Multi-Bullet Spam", value = false, callback = f
 CombatTab:CreateToggle({ name = "Ultra Animations", value = false, callback = function(s) Settings.UltraAnimations = s end })
 CombatTab:CreateSlider({ name = "Bullets Per Shot", range = {1, 50}, increment = 1, value = 10, callback = function(v) Settings.BulletsPerShot = v end })
 
+CombatTab:CreateSection("Magic Bullet [BETA]")
+CombatTab:CreateToggle({ name = "Enable Magic Bullet [BETA]", value = false, callback = function(s) toggleMagicBullet(s) end })
+
 local ESPTab = Window:CreateTab({ name = "ESP", icon = "rbxassetid://3947051614" })
 ESPTab:CreateSection("ESP Settings")
 
@@ -1260,11 +1154,8 @@ VisualTab:CreateSlider({ name = "Night Intensity (Brightness)", range = {-1.0, 0
 VisualTab:CreateSlider({ name = "Night Saturation", range = {-1.0, 1.0}, increment = 0.05, value = -0.3, callback = function(v) Settings.NightSaturation = v; nightModeCC.Saturation = v end })
 VisualTab:CreateColorPicker({ name = "Night Tint Color", color = Color3.fromRGB(100, 120, 180), callback = function(c) Settings.NightTint = c; nightModeCC.TintColor = c end })
 
-VisualTab:CreateSection("Weather Changer")
-VisualTab:CreateDropdown({ name = "Select Weather", options = {"None", "Rain", "Snow"}, currentOption = {"None"}, callback = function(option) setWeather(option[1]) end })
-
-VisualTab:CreateSection("Time Changer")
-VisualTab:CreateDropdown({ name = "Select Time", options = {"None", "Morning", "Day", "Evening", "Night"}, currentOption = {"None"}, callback = function(option) setTimeOfDay(option[1]) end })
+VisualTab:CreateSection("NEW YEAR MODE")
+VisualTab:CreateToggle({ name = "Enable New Year Mode", value = false, callback = function(s) toggleNewYearMode(s) end })
 
 VisualTab:CreateSection("Fog Changer")
 VisualTab:CreateSlider({ name = "Fog Distance (End)", range = {100, 5000}, increment = 100, value = 1000, callback = function(v) Settings.FogEnd = v; setFog() end })
@@ -1297,7 +1188,6 @@ local SettingsTab = Window:CreateTab({ name = "SETTINGS", icon = "rbxassetid://6
 SettingsTab:CreateSection("Actions")
 
 SettingsTab:CreateButton({ name = "UNLOAD SCRIPT", callback = function()
-    -- 1. Отключить все функции (сохраните вашу существующую логику)
     Settings.AimBotEnabled = false
     Settings.ESPEnabled = false
     Settings.SilentEnabled = false
@@ -1311,8 +1201,9 @@ SettingsTab:CreateButton({ name = "UNLOAD SCRIPT", callback = function()
     InstantRespawnEnabled = false
     KillSoundEnabled = false
     MagnetEnabled = false
+    Settings.NewYearModeEnabled = false
+    Settings.MagicBulletEnabled = false
 
-    -- 2. Очистка (сохраните ваши существующие функции очистки)
     if setRapidFireConstants then setRapidFireConstants(false) end
     if clearAllESP then clearAllESP() end
     if restoreAllHitboxes then restoreAllHitboxes() end
@@ -1320,38 +1211,32 @@ SettingsTab:CreateButton({ name = "UNLOAD SCRIPT", callback = function()
     if setKillSound then setKillSound(false) end
     if stopMagnet then stopMagnet() end
     if updateNightMode then updateNightMode(false) end
-    if setWeather then setWeather("None") end
-    if setTimeOfDay then setTimeOfDay("None") end
+    if toggleNewYearMode then toggleNewYearMode(false) end
+    if toggleMagicBullet then toggleMagicBullet(false) end
     if setBHop then setBHop(false) end
 
-    -- 3. Удалить визуальные объекты (сохраните вашу существующую логику)
     if nightModeCC then pcall(function() nightModeCC:Destroy() end) end
-    if sky then pcall(function() sky:Destroy() end) end
     if sunRays then pcall(function() sunRays:Destroy() end) end
-    if weatherFolder then pcall(function() weatherFolder:Destroy() end) end
     if rainSound then pcall(function() rainSound:Destroy() end) end
     if myKillSound then pcall(function() myKillSound:Destroy() end) end
     if myHeadshotSound then pcall(function() myHeadshotSound:Destroy() end) end
 
-    -- 4. Отключить соединения и очистить FOV
     if aimConnection then pcall(function() aimConnection:Disconnect() end) end
     if bhopConnection then pcall(function() bhopConnection:Disconnect() end) end
     if fovCircle then pcall(function() fovCircle:Remove() end) end
 
-    -- 5. Восстановить прыжок
     if LocalPlayer.Character then
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if hum and originalJumpPower then hum.JumpPower = originalJumpPower end
     end
 
-    -- 6. КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: используем официальный Unload с защитой pcall
     pcall(function()
         Window:Unload()
     end)
 end })
 
 Window:Notify({
-    title = "SLAUGHTER 1.3.1",
+    title = "SLAUGHTER 2.0",
     content = "Successfully loaded",
     duration = 5
 })
