@@ -1,8 +1,8 @@
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 
 local Window = Rayfield:CreateWindow({
-    name = "SLAUGHTER 1.3.1",
-    subtitle = "Rayfield Gen 2 Edition",
+    name = "SLAUGHTER 2.0",
+    subtitle = "BETA VERSION",
     sidebarLayout = true,
     configuration = {
         autoSave = false,
@@ -728,10 +728,15 @@ local function findWeaponConstants()
     if not success or type(gc) ~= "table" then return nil end
     
     for _, obj in pairs(gc) do
-        if type(obj) == "table" and obj.Constants and type(obj.Constants) == "table" then
-            if obj.Constants.DEFAULT_FIRERATE then
-                WeaponConstants = obj.Constants
-                return WeaponConstants
+        -- Безопасная проверка, чтобы не наткнуться на виртуальные поля ModuleScript
+        if type(obj) == "table" then
+            local success2, constants = pcall(function() return obj.Constants end)
+            if success2 and type(constants) == "table" then
+                local success3, firerate = pcall(function() return constants.DEFAULT_FIRERATE end)
+                if success3 and firerate then
+                    WeaponConstants = constants
+                    return WeaponConstants
+                end
             end
         end
     end
@@ -740,7 +745,7 @@ end
 
 local function setRapidFireConstants(state)
     local constants = findWeaponConstants()
-    if not constants then return end -- Если Wave не нашел Constants, просто выходим без ошибки
+    if not constants then return end
 
     if state then
         if not OriginalConstants then
@@ -752,16 +757,20 @@ local function setRapidFireConstants(state)
                 DEFAULT_MAGAZINE = constants.DEFAULT_MAGAZINE,
             }
         end
-        constants.DEFAULT_FIRERATE = 0
-        constants.DEFAULT_PISTOL_FIRERATE = 0
-        constants.DEFAULT_RELOAD_TIME = 0
-        constants.DEFAULT_PISTOL_RELOAD_TIME = 0
-        constants.DEFAULT_MAGAZINE = 999999
+        pcall(function()
+            constants.DEFAULT_FIRERATE = 0
+            constants.DEFAULT_PISTOL_FIRERATE = 0
+            constants.DEFAULT_RELOAD_TIME = 0
+            constants.DEFAULT_PISTOL_RELOAD_TIME = 0
+            constants.DEFAULT_MAGAZINE = 999999
+        end)
     else
         if OriginalConstants then
-            for k, v in pairs(OriginalConstants) do
-                pcall(function() constants[k] = v end) -- Защита от ошибок при восстановлении
-            end
+            pcall(function()
+                for k, v in pairs(OriginalConstants) do
+                    constants[k] = v
+                end
+            end)
         end
     end
 end
@@ -1288,6 +1297,7 @@ local SettingsTab = Window:CreateTab({ name = "SETTINGS", icon = "rbxassetid://6
 SettingsTab:CreateSection("Actions")
 
 SettingsTab:CreateButton({ name = "UNLOAD SCRIPT", callback = function()
+    -- 1. Отключить все функции (сохраните вашу существующую логику)
     Settings.AimBotEnabled = false
     Settings.ESPEnabled = false
     Settings.SilentEnabled = false
@@ -1302,41 +1312,46 @@ SettingsTab:CreateButton({ name = "UNLOAD SCRIPT", callback = function()
     KillSoundEnabled = false
     MagnetEnabled = false
 
-    setRapidFireConstants(false)
-    clearAllESP()
-    restoreAllHitboxes()
-    setInstantRespawn(false)
-    setKillSound(false)
-    stopMagnet()
-    updateNightMode(false)
-    setWeather("None")
-    setTimeOfDay("None")
+    -- 2. Очистка (сохраните ваши существующие функции очистки)
+    if setRapidFireConstants then setRapidFireConstants(false) end
+    if clearAllESP then clearAllESP() end
+    if restoreAllHitboxes then restoreAllHitboxes() end
+    if setInstantRespawn then setInstantRespawn(false) end
+    if setKillSound then setKillSound(false) end
+    if stopMagnet then stopMagnet() end
+    if updateNightMode then updateNightMode(false) end
+    if setWeather then setWeather("None") end
+    if setTimeOfDay then setTimeOfDay("None") end
+    if setBHop then setBHop(false) end
 
-    if nightModeCC then nightModeCC:Destroy() end
-    if sky then sky:Destroy() end
-    if sunRays then sunRays:Destroy() end
-    if weatherFolder then weatherFolder:Destroy() end
-    if rainSound then rainSound:Destroy() end
+    -- 3. Удалить визуальные объекты (сохраните вашу существующую логику)
+    if nightModeCC then pcall(function() nightModeCC:Destroy() end) end
+    if sky then pcall(function() sky:Destroy() end) end
+    if sunRays then pcall(function() sunRays:Destroy() end) end
+    if weatherFolder then pcall(function() weatherFolder:Destroy() end) end
+    if rainSound then pcall(function() rainSound:Destroy() end) end
+    if myKillSound then pcall(function() myKillSound:Destroy() end) end
+    if myHeadshotSound then pcall(function() myHeadshotSound:Destroy() end) end
 
-    if myKillSound then myKillSound:Destroy() end
-    if myHeadshotSound then myHeadshotSound:Destroy() end
+    -- 4. Отключить соединения и очистить FOV
+    if aimConnection then pcall(function() aimConnection:Disconnect() end) end
+    if bhopConnection then pcall(function() bhopConnection:Disconnect() end) end
+    if fovCircle then pcall(function() fovCircle:Remove() end) end
 
-    if aimConnection then aimConnection:Disconnect() end
-    setBHop(false)
-
+    -- 5. Восстановить прыжок
     if LocalPlayer.Character then
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if hum and originalJumpPower then hum.JumpPower = originalJumpPower end
     end
 
-    if bhopConnection then bhopConnection:Disconnect() end
-    if fovCircle then fovCircle:Remove() end
-
-    Window:Destroy()
+    -- 6. КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: используем официальный Unload с защитой pcall
+    pcall(function()
+        Window:Unload()
+    end)
 end })
 
 Window:Notify({
     title = "SLAUGHTER 1.3.1",
-    content = "Successfully loaded on Rayfield Gen 2",
+    content = "Successfully loaded2",
     duration = 5
 })
