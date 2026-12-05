@@ -1352,6 +1352,6 @@ end })
 
 Window:Notify({
     title = "SLAUGHTER 1.3.1",
-    content = "Successfully loaded2",
+    content = "Successfully loaded",
     duration = 5
 })
